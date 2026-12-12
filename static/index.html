@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Mood Map</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;background:#fff;color:#111}
+label{display:inline-block;width:150px}input[type=range]{width:240px;vertical-align:middle}
+button{margin:12px 8px 0 0;padding:8px 16px}table{border-collapse:collapse;width:100%;margin-top:12px}
+td,th{border-bottom:1px solid #ddd;padding:5px;text-align:left;font-size:14px}
+</style></head><body>
+<h1>Music Mood Map</h1>
+<p>Describe a sound and get similar real tracks. The niche quota sets the minimum share of
+results from artists outside the most popular 20&nbsp;%.</p>
+<div id="sliders"></div>
+<button onclick="preset([.75,.8,-5,.07,.1,0,.12,.85,120])">Happy</button>
+<button onclick="preset([.45,.2,-14,.04,.9,.05,.11,.25,90])">Calm</button>
+<button onclick="preset([.55,.95,-4,.08,.01,.02,.3,.2,150])">Intense</button>
+<button onclick="preset([.65,.7,-9,.05,.05,.85,.12,.3,125])">Instrumental</button>
+<h2 id="mood"></h2><table id="out"></table>
+<script>
+const F=[["danceability",0,1],["energy",0,1],["loudness",-40,0],["speechiness",0,1],
+["acousticness",0,1],["instrumentalness",0,1],["liveness",0,1],["valence",0,1],["tempo",40,220],
+["niche_quota",0,1]];
+const box=document.getElementById("sliders");
+F.forEach(([n,a,b])=>{box.insertAdjacentHTML("beforeend",
+`<div><label>${n}</label><input type="range" id="${n}" min="${a}" max="${b}" step="0.01"
+value="${n==="niche_quota"?0.8:(a+b)/2}" oninput="v_${n}.textContent=this.value" onchange="go()">
+<span id="v_${n}"></span></div>`);document.getElementById("v_"+n).textContent=document.getElementById(n).value});
+function preset(v){v.forEach((x,i)=>{const n=F[i][0];document.getElementById(n).value=x;
+document.getElementById("v_"+n).textContent=x});go()}
+async function go(){
+ const features={};F.slice(0,9).forEach(([n])=>features[n]=+document.getElementById(n).value);
+ const r=await fetch("/predict",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({features,niche_quota:+document.getElementById("niche_quota").value})});
+ const d=await r.json();if(!r.ok){mood.textContent="Error "+r.status;return}
+ mood.textContent="Mood: "+d.mood;out.replaceChildren();
+ const row=(cells,tag)=>{const tr=out.insertRow();cells.forEach(c=>{
+  const e=document.createElement(tag);e.textContent=c;tr.appendChild(e)})};
+ row(["Track","Artist","Genre","Popularity","Niche artist"],"th");
+ d.similar.forEach(t=>row([t.track_name,t.track_artist,t.playlist_genre,t.popularity,
+  t.niche_artist?"yes":"no"],"td"));
+}
+preset([.75,.8,-5,.07,.1,0,.12,.85,120]);
+</script></body></html>
